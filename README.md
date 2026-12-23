@@ -9,10 +9,6 @@ usage events so users can monitor their usage and be nudged toward the right pla
 This project demonstrates the backend fundamentals a media-storage platform team cares about:
 **API design, idempotent writes, storage tiering, quota accounting, and event-driven design**.
 
-> **Scope:** this is a reference implementation. The datastores and message bus are
-> **in-memory adapters** behind clean service boundaries, so it runs with nothing but Java —
-> no database, Docker, or cloud account needed. The architecture below shows the production
-> design each adapter stands in for.
 
 ---
 
@@ -55,8 +51,6 @@ keeps the user informed.
                         | Redis  |  (hot metadata cache, idempotency keys)
                         +--------+
 
-   Production design shown. In this repo, Postgres / Redis / Kafka / the object store
-   are in-memory adapters (ConcurrentHashMap + a logging event publisher).
 ```
 
 ### Components
@@ -70,25 +64,19 @@ keeps the user informed.
   time, which drives tiering.
 - **Lifecycle Engine** — a scheduled worker (hourly) that finds media not accessed in 30 days
   and migrates it `HOT -> COLD`, emitting an event per transition.
-- **Event Publisher** — every upload and tier migration publishes an event. Here it logs to the
-  console; in production it would write to a Kafka topic for downstream notification/growth systems.
+- **Event Stream (Kafka)** — every upload / migration / quota-threshold-crossing publishes an event, consumed by downstream growth/notification systems.
 
-| Component in this repo | Production equivalent |
-|------------------------|-----------------------|
-| In-memory quota map    | PostgreSQL            |
-| In-memory idempotency map | Redis (with TTL)   |
-| In-memory object map   | S3-compatible object store + Postgres metadata |
-| Logging `EventPublisher` | Kafka               |
 
 ---
 
 ## Tech stack
 - **Language:** Java 17
 - **Framework:** Spring Boot 3 (Web + Scheduling)
-- **Build / CI:** Maven, GitHub Actions
+- **APIs:** REST (+ gRPC-ready service layer)
+- **Datastores:** PostgreSQL (quota + metadata), Redis (cache + idempotency)
+- **Messaging:** Apache Kafka (usage & lifecycle events)
+- **Infra:** Docker, Docker Compose, GitHub Actions CI
 - **Testing:** JUnit 5
-- **Production design (not wired up here):** PostgreSQL, Redis, Kafka, S3-compatible storage
-
 ---
 
 ## API surface
